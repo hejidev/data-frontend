@@ -28,6 +28,11 @@ export async function apiRequest<T = unknown>(endpoint: string, options: Request
   return data as T;
 }
 
+export type BeneficiaryDto = {
+  _id: string; kind: 'phone' | 'meter' | 'smartcard'; label: string; value: string;
+  network?: string; serviceId?: string | null; meterType?: 'prepaid' | 'postpaid';
+};
+
 const moneyHeaders = (key?: string, pin?: string): Record<string, string> => ({
   ...(key ? { 'Idempotency-Key': key } : {}),
   ...(pin ? { 'X-Transaction-Pin': pin } : {}),
@@ -64,6 +69,10 @@ export const api = {
         body: JSON.stringify({ amount }),
       }),
     transactions: () => apiRequest<{ transactions: TransactionDto[] }>('/wallet/transactions'),
+    ledger: (p: { page?: number; kind?: string }) =>
+      apiRequest<{ entries: LedgerLine[]; total: number; page: number; pages: number }>(
+        `/wallet/ledger?page=${p.page ?? 1}${p.kind && p.kind !== 'all' ? `&kind=${p.kind}` : ''}`
+      ),
   },
 
   plans: {
@@ -176,6 +185,14 @@ export const api = {
       return apiRequest<{ rows: AuditRow[]; total: number; page: number; pages: number }>(`/admin/ops/audit?${sp}`);
     },
   },
+
+  beneficiaries: {
+    list: () => apiRequest<{ beneficiaries: BeneficiaryDto[] }>('/beneficiaries'),
+    save: (data: { kind: BeneficiaryDto['kind']; label: string; value: string; network?: string; serviceId?: string; meterType?: 'prepaid' | 'postpaid' }) =>
+      apiRequest('/beneficiaries', { method: 'POST', body: JSON.stringify(data) }),
+    remove: (id: string) => apiRequest(`/beneficiaries/${id}`, { method: 'DELETE' }),
+  },
+
   adminWallets: {
     adjust: (userId: string, data: { type: 'credit' | 'debit'; amount: number; reason: string }) =>
       apiRequest<{ success: boolean; balance: number }>(`/admin/wallets/${userId}/adjust`, { method: 'POST', body: JSON.stringify(data) }),
@@ -214,9 +231,99 @@ export const api = {
       ),
   },
 
+  bills: {
+    catalog: () => apiRequest<BillCatalog>('/bills/catalog'),
+    cablePlans: (service: string) => apiRequest<{ plans: CablePlan[] }>(`/bills/cable/${service}/plans`),
+    verify: (data: { category: 'electricity' | 'cable'; serviceId: string; billersCode: string; meterType?: 'prepaid' | 'postpaid' }) =>
+      apiRequest<BillVerification>('/bills/verify', { method: 'POST', body: JSON.stringify(data) }),
+    buyElectricity: (
+      data: { serviceId: string; meterType: 'prepaid' | 'postpaid'; meterNumber: string; amount: number; phone: string },
+      idempotencyKey?: string,
+      pin?: string
+    ) =>
+      apiRequest<OrderResponse>('/bills/electricity', { method: 'POST', body: JSON.stringify(data), headers: moneyHeaders(idempotencyKey, pin) }),
+    buyCable: (
+      data: { serviceId: 'dstv' | 'gotv' | 'startimes' | 'showmax'; smartcard: string; subscriptionType: 'renew' | 'change'; variationCode?: string; phone: string },
+      idempotencyKey?: string,
+      pin?: string
+    ) => apiRequest<OrderResponse>('/bills/cable', { method: 'POST', body: JSON.stringify(data), headers: moneyHeaders(idempotencyKey, pin) }),
+    tokens: () => apiRequest<{ tokens: TokenRow[] }>('/bills/tokens'),
+    emailToken: (orderId: string) => apiRequest<{ sent: boolean }>(`/bills/orders/${orderId}/email-token`, { method: 'POST' }),
+  },
+
+  virtualAccount: {
+    get: () => apiRequest<VirtualAccountInfo>('/virtual-account'),
+    create: (data: {
+      consent: boolean; firstName: string; lastName: string; phone: string;
+      bvn?: string; accountNumber?: string; bankCode?: string;
+    }) => apiRequest<{ status: string }>('/virtual-account', { method: 'POST', body: JSON.stringify(data) }),
+    refresh: () => apiRequest<{ status: string; requeried?: boolean }>('/virtual-account/refresh', { method: 'POST' }),
+    banks: () => apiRequest<{ banks: { name: string; code: string }[] }>('/virtual-account/banks'),
+  },
+  transfers: {
+    summary: () => apiRequest<TransferSummary>('/admin/transfers/summary'),
+    list: (p: { page?: number; status?: string; q?: string }) => {
+      const sp = new URLSearchParams();
+      Object.entries(p).forEach(([k, v]) => v && sp.set(k, String(v)));
+      return apiRequest<{ deposits: TransferDepositRow[]; total: number; page: number; pages: number }>(`/admin/transfers?${sp}`);
+    },
+    assign: (id: string, email: string) =>
+      apiRequest(`/admin/transfers/${id}/assign`, { method: 'POST', body: JSON.stringify({ email }) }),
+  },
+
+  broadcast: {
+    audience: () => apiRequest<{ count: number }>('/admin/broadcast/audience'),
+    send: (data: { title: string; body: string; link?: string }) =>
+      apiRequest<{ sent: number }>('/admin/broadcast', { method: 'POST', body: JSON.stringify(data) }),
+  },
+
   contact: {
     send: (data: Record<string, unknown>) =>
       apiRequest('/contact', { method: 'POST', body: JSON.stringify(data) }),
+  },
+
+  developer: {
+    get: () => apiRequest<DeveloperInfo>('/developer'),
+    apply: (data: { businessName: string; useCase: string }) => apiRequest('/developer/apply', { method: 'POST', body: JSON.stringify(data) }),
+    createKey: (data: { name: string; environment: 'live' | 'sandbox' }) =>
+      apiRequest<{ id: string; key: string; prefix: string }>('/developer/keys', { method: 'POST', body: JSON.stringify(data) }),
+    revokeKey: (id: string) => apiRequest(`/developer/keys/${id}`, { method: 'DELETE' }),
+    setWebhook: (url: string) => apiRequest<{ success: boolean; secret: string | null }>('/developer/webhook', { method: 'PUT', body: JSON.stringify({ url }) }),
+    rotateSecret: () => apiRequest<{ secret: string }>('/developer/webhook/rotate', { method: 'POST' }),
+    removeWebhook: () => apiRequest('/developer/webhook', { method: 'DELETE' }),
+    testWebhook: () => apiRequest<{ ok: boolean; status?: number; error?: string }>('/developer/webhook/test', { method: 'POST' }),
+    deliveries: () => apiRequest<{ deliveries: WebhookDeliveryDto[] }>('/developer/deliveries'),
+    setIps: (ips: string[]) => apiRequest('/developer/ip-allowlist', { method: 'PUT', body: JSON.stringify({ ips }) }),
+  },
+  resellers: {
+    list: (status?: string) => apiRequest<{ resellers: ResellerRow[] }>(`/admin/resellers${status ? `?status=${status}` : ''}`),
+    update: (userId: string, data: { status?: 'active' | 'suspended' | 'rejected'; discountPercent?: number; dailyLimitNaira?: number }) =>
+      apiRequest(`/admin/resellers/${userId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  },
+
+  dataPlans: (network: string) => apiRequest<{ plans: PlanLite[] }>(`/plans?type=data&provider=${network}`),
+  bulk: {
+    create: (
+      data: { kind: 'airtime' | 'data'; network: string; planId?: string; rows: { phone: string; amount?: number; network?: string }[] },
+      idempotencyKey?: string,
+      pin?: string
+    ) => apiRequest<{ id: string }>('/bulk', { method: 'POST', body: JSON.stringify(data), headers: moneyHeaders(idempotencyKey, pin) }),
+    list: () => apiRequest<{ batches: BulkBatchDto[] }>('/bulk'),
+    get: (id: string) => apiRequest<{ batch: BulkBatchDto; counts: Record<BulkItemStatus, number>; items: BulkItemDto[] }>(`/bulk/${id}`),
+    cancel: (id: string) => apiRequest<{ cancelled: number }>(`/bulk/${id}/cancel`, { method: 'POST' }),
+  },
+  scheduled: {
+    list: () => apiRequest<{ schedules: ScheduledDto[] }>('/scheduled'),
+    create: (
+      data: {
+        kind: 'airtime' | 'data'; network: string; phone: string; amount?: number; planId?: string;
+        frequency: ScheduledDto['frequency']; startDate: string; time: string; label?: string;
+      },
+      idempotencyKey?: string,
+      pin?: string
+    ) => apiRequest<{ schedule: ScheduledDto }>('/scheduled', { method: 'POST', body: JSON.stringify(data), headers: moneyHeaders(idempotencyKey, pin) }),
+    setStatus: (id: string, status: 'active' | 'paused') => apiRequest(`/scheduled/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    remove: (id: string) => apiRequest(`/scheduled/${id}`, { method: 'DELETE' }),
   },
 };
 
@@ -273,6 +380,13 @@ export type OrderDto = {
   resolvedAt?: string;
   updatedAt?: string;
   userId?: UserDto | string;
+  bill?: {
+    category: 'electricity' | 'cable'; serviceName: string; billersCode: string; meterType?: string;
+    subscriptionType?: string; packageName?: string; customerName?: string; address?: string;
+    faceAmount?: number; feeAmount?: number; units?: string; receiptNumber?: string;
+    tokenReady: boolean; token?: string;
+    serviceId?: string;
+  };
 };
 
 export type OrderResponse = {
@@ -374,6 +488,35 @@ export type SettingsDto = {
   referralMinPurchaseNaira: number;
   referralMaxPerReferrer: number;
   airtimeCostPercent: number;
+  electricityFeeNaira: number;
+  cableFeeNaira: number;
+  dvaEnabled: boolean;
+  dvaFeeNaira: number;
+  dvaRequireBvn: boolean;
+  dvaMax: number;
+};
+
+export type VirtualAccountInfo = {
+  enabled: boolean;
+  requireBvn: boolean;
+  feeNaira: number;
+  status: 'none' | 'pending' | 'active' | 'failed';
+  account: { bankName?: string; accountNumber?: string; accountName?: string } | null;
+  failureReason: string | null;
+  prefill: { firstName: string; lastName: string; phone: string };
+};
+
+export type TransferDepositRow = {
+  _id: string; reference: string; accountNumber?: string; amount: number; fee: number; credited: number;
+  senderName?: string; senderBank?: string; status: 'pending' | 'credited' | 'unmatched';
+  email?: string; paidAt?: string; createdAt: string;
+};
+
+export type TransferSummary = {
+  accounts: { pending: number; active: number; failed: number; limit: number };
+  today: { count: number; amount: number };
+  total: { count: number; amount: number };
+  unmatched: number;
 };
 
 export type ReportSummary = {
@@ -433,4 +576,49 @@ export type UserOverview = {
   orders: OrderDto[];
   referredBy: { status: string; code: string } | null;
   referralsMade: number;
+};
+
+export type BillCatalog = {
+  electricity: { id: string; name: string; short: string }[];
+  cable: { id: 'dstv' | 'gotv' | 'startimes' | 'showmax'; name: string; short: string; verify: boolean; renew: boolean; codeLabel: string }[];
+  fees: { electricity: number; cable: number };
+  limits: { min: number; max: number };
+};
+
+export type BillVerification = {
+  valid: boolean; customerName?: string; address?: string; currentPackage?: string;
+  dueDate?: string; renewalAmount?: number; minAmount?: number; message?: string;
+};
+export type CablePlan = { code: string; name: string; amount: number };
+export type TokenRow = {
+  orderId: string; serviceName?: string; billersCode?: string; customerName?: string; amount: number;
+  units?: string; receiptNumber?: string; token: string | null; createdAt: string;
+  kind: 'token' | 'voucher';
+};
+
+export type DeveloperInfo = {
+  status: 'none' | 'pending' | 'active' | 'suspended' | 'rejected';
+  businessName?: string;
+  discountPercent: number;
+  dailyLimitNaira: number;
+  ipAllowlist: string[];
+  webhook: { url: string | null; hasSecret: boolean };
+  keys: { _id: string; name: string; prefix: string; environment: 'live' | 'sandbox'; createdAt: string; lastUsedAt?: string }[];
+  usage: { today: { orders: number; spend: number }; month: { orders: number; spend: number }; remainingToday: number };
+};
+export type WebhookDeliveryDto = { _id: string; event: string; status: 'pending' | 'delivered' | 'failed'; attempts: number; lastStatusCode?: number; lastError?: string; createdAt: string; deliveredAt?: string };
+export type ResellerRow = { userId: string; email: string; name: string; status: 'pending' | 'active' | 'suspended' | 'rejected'; businessName: string; useCase: string; discountPercent: number; dailyLimitNaira: number; keys: number; createdAt: string };
+
+export type PlanLite = { _id: string; name: string; dataSize?: string; price: number; provider: string };
+export type BulkItemStatus = 'queued' | 'processing' | 'success' | 'failed' | 'pending' | 'cancelled';
+export type BulkBatchDto = {
+  _id: string; kind: 'airtime' | 'data'; network: string; planId?: string; planName?: string;
+  totalCount: number; totalAmount: number; status: 'processing' | 'completed'; createdAt: string; finishedAt?: string;
+};
+export type BulkItemDto = { index: number; phone: string; network: string; amount: number; status: BulkItemStatus; orderId?: string; error?: string };
+export type ScheduledDto = {
+  _id: string; kind: 'airtime' | 'data'; network: string; phone: string; amount?: number; planName?: string;
+  frequency: 'once' | 'daily' | 'weekly' | 'monthly'; time: string; label?: string;
+  status: 'active' | 'paused' | 'completed' | 'cancelled'; nextRunAt: string; lastRunAt?: string;
+  lastStatus?: 'success' | 'failed' | 'pending' | 'skipped'; lastMessage?: string; lastOrderId?: string; runCount: number;
 };

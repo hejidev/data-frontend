@@ -26,3 +26,15 @@ export function lagosToday(offsetDays = 0) {
   const d = new Date(Date.now() + offsetDays * 86_400_000);
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(d);
 }
+
+/** WhatsApp click-to-chat link. Accepts 0803…, +234803… or 234803…. */
+export function waLink(number: string, text?: string) {
+  let d = number.replace(/\D/g, '');
+  if (d.startsWith('0')) d = `234${d.slice(1)}`;
+  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
+
+/** YYYY-MM-DD of an ISO timestamp in Nigerian time. */
+export function lagosDayOf(iso: string) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(iso));
+}

@@ -5,8 +5,15 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
   Activity, BarChart3, BookOpen, CheckCircle, CreditCard, FileText, Gift, HelpCircle,
+  KeyRound,
   LayoutDashboard, LifeBuoy, ListOrdered, LogOut, Mail, Menu, Newspaper, Package, Plug,
-  ScrollText, Settings, ShieldCheck, ShoppingBag, UserCircle, Users, Wallet, Wifi,
+  ScrollText, Settings, ShieldCheck, ShoppingBag, Tv, UserCircle, Users, Wallet, Wifi,
+  Zap, Bookmark, Megaphone,
+  Landmark,
+  Store,
+  Code2,
+  Layers,
+  CalendarClock
 } from 'lucide-react';
 import { useLogout } from '@/hooks/useAuth';
 import { useSite } from '@/hooks/useSite';
@@ -106,6 +113,13 @@ export const userNav: NavItem[] = [
   { href: '/user/dashboard', label: 'Overview', icon: LayoutDashboard },
   { href: '/user/buy-data', label: 'Buy Data', icon: ShoppingBag },
   { href: '/user/buy-airtime', label: 'Buy Airtime', icon: CreditCard },
+  { href: '/user/electricity', label: 'Electricity', icon: Zap },
+  { href: '/user/cable-tv', label: 'Cable TV', icon: Tv },
+  { href: '/user/tokens', label: 'My tokens', icon: KeyRound },
+  { href: '/user/saved', label: 'Saved numbers', icon: Bookmark },
+  { href: '/user/bulk', label: 'Bulk purchase', icon: Layers },
+{ href: '/user/scheduled', label: 'Scheduled', icon: CalendarClock },
+  { href: '/user/developer', label: 'API & resellers', icon: Code2 },
   { href: '/user/wallet', label: 'Wallet', icon: Wallet },
   { href: '/user/orders', label: 'Orders', icon: ListOrdered },
   { href: '/user/referrals', label: 'Refer & earn', icon: Gift },
@@ -117,6 +131,7 @@ export const userNav: NavItem[] = [
 export const adminNav: NavItem[] = [
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/orders', label: 'Orders', icon: Package },
+  { href: '/admin/transfers', label: 'Bank transfers', icon: Landmark },
   { href: '/admin/plans', label: 'Plans', icon: ShoppingBag },
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/ledger', label: 'Ledger', icon: BookOpen },
@@ -134,8 +149,11 @@ export const superNav: NavItem[] = [
   { href: '/superadmin/users/create', label: 'Create User', icon: Users },
   { href: '/superadmin/approvals', label: 'Signups', icon: CheckCircle },
   { href: '/superadmin/provider', label: 'VTU provider', icon: Plug },
+  { href: '/admin/transfers', label: 'Bank transfers', icon: Landmark },
   { href: '/admin/ledger', label: 'Ledger', icon: BookOpen },
   { href: '/superadmin/audit', label: 'Audit log', icon: ScrollText },
+  { href: '/superadmin/broadcast', label: 'Broadcast', icon: Megaphone },
+  { href: '/superadmin/resellers', label: 'Resellers', icon: Store },
   { href: '/superadmin/support-workbench', label: 'Support Workbench', icon: LifeBuoy },
   { href: '/superadmin/legal', label: 'Legal pages', icon: FileText },
   { href: '/superadmin/traffic-test', label: 'Traffic & Load Test', icon: Activity },

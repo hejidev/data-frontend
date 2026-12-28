@@ -52,6 +52,19 @@ export type LegalPageDto = {
   updatedAt: string;
 };
 
+export type ServiceStatus = {
+  id: string;
+  label: string;
+  status: 'operational' | 'degraded' | 'outage' | 'maintenance';
+  rate: number | null
+};
+export type PublicStatus = {
+  updatedAt: string;
+  maintenance: boolean;
+  services: ServiceStatus[];
+  networks: ServiceStatus[]
+};
+
 function qs(params?: Record<string, string | number | undefined>) {
   if (!params) return '';
   const sp = new URLSearchParams();
@@ -99,5 +112,6 @@ export const contentApi = {
   },
   site: {
     settings: () => apiRequest<{ settings: SiteSettings }>('/public/settings'),
+    status: () => apiRequest<PublicStatus>('/public/status'),
   },
 };

@@ -72,9 +72,16 @@ export default function UserOrdersPage() {
               <Link key={o._id} href={`/user/orders/${o._id}`} className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition hover:bg-accent">
                 <div className="min-w-0">
                   <div className="truncate font-medium">
-                    {o.provider} {o.type === 'data' ? o.dataSize ?? 'data' : 'airtime'} · {o.phoneNumber}
+                    {o.bill
+                      ? `${o.bill.serviceName}${o.bill.category === 'electricity' ? ` ${o.bill.meterType ?? ''}` : ''} · ${o.bill.billersCode}`
+                      : `${o.provider} ${o.type === 'data' ? o.dataSize ?? 'data' : 'airtime'} · ${o.phoneNumber}`}
                   </div>
-                  <div className="text-xs text-muted-foreground">{formatDate(o.createdAt)} · {o.reference}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {formatDate(o.createdAt)} · {o.reference}
+                    {o.bill?.category === 'electricity' && o.bill.meterType !== 'postpaid' && o.status === 'success' && (
+                      <span className="ml-2 font-medium text-teal-600">{o.bill.tokenReady ? '· token saved' : '· token coming'}</span>
+                    )}
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <div className="text-right">

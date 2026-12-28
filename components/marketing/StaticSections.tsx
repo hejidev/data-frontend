@@ -32,11 +32,14 @@ const services = [
   { icon: Smartphone, title: 'Data bundles', body: 'Daily, weekly and monthly bundles for every network, priced live from the admin catalogue.', live: true, big: true },
   { icon: PhoneCall, title: 'Airtime top-up', body: 'Any amount from ₦50 to any Nigerian number.', live: true },
   { icon: Wallet, title: 'Smart wallet', body: 'Fund once with Paystack. Every credit and debit is in your ledger.', live: true },
-  { icon: Tv, title: 'Cable TV', body: 'Renew your decoder subscription from your wallet.', live: false },
-  { icon: Zap, title: 'Electricity', body: 'Prepaid and postpaid meter payments with instant tokens.', live: false },
+
+  { icon: Tv, title: 'Cable TV', body: 'Renew or change your DStv, GOtv, Startimes & Showmax bouquet from your wallet.', live: true },
+  { icon: Zap, title: 'Electricity', body: 'Prepaid tokens and postpaid bills, with every token saved in your account.', live: true },
+
   { icon: GraduationCap, title: 'Education pins', body: 'Exam result checkers and registration pins.', live: false },
   { icon: Globe, title: 'International top-up', body: 'Send airtime and data abroad in local currencies.', live: false, big: true },
   { icon: Gift, title: 'Gift cards & eSIM', body: 'Digital gift cards and travel eSIMs.', live: false },
+
 ];
 
 export function Services() {

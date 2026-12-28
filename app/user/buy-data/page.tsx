@@ -14,6 +14,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SaveForLater, SavedPicker, SaveState, useSaveBeneficiary } from '@/components/SavedPicker';
+import { NetworkField } from '@/components/NetworkField';
+import { ResellerBanner } from '@/components/ResellerBanner';
+
 
 export default function BuyDataPage() {
   const qc = useQueryClient();
@@ -24,6 +28,9 @@ export default function BuyDataPage() {
   const [provider, setProvider] = useState<string>('MTN');
   const [planId, setPlanId] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+
+  const [save, setSave] = useState<SaveState>({ on: false, label: '' });
+  const saveBeneficiary = useSaveBeneficiary();
 
   // "Buy again" from a receipt: /user/buy-data?network=MTN&plan=<id>&phone=0803...
   useEffect(() => {
@@ -50,6 +57,9 @@ export default function BuyDataPage() {
     onSuccess: (data) => {
       idem.rotate(); // the server answered: the next click is a new purchase
       const receipt = { label: 'Receipt', onClick: () => router.push(`/user/orders/${data.order._id}`) };
+      if (save.on && (data.success || data.pending)) {
+        saveBeneficiary({ kind: 'phone', value: phoneNumber, label: save.label.trim() || `Phone ${phoneNumber.slice(-4)}`, network: provider });
+      }
       if (data.success) toast.success(data.message || 'Data purchase successful', { action: receipt });
       else if (data.pending) toast.info('Your order is being processed. Please don’t buy again.', { action: receipt });
       else toast.error(data.message || 'Purchase failed — your wallet was refunded', { action: receipt });
@@ -90,6 +100,8 @@ export default function BuyDataPage() {
         <p className="text-muted-foreground">Choose network, plan, and phone number.</p>
       </div>
 
+      <ResellerBanner kind="data" />
+
       <Card>
         <CardHeader>
           <CardTitle>Data subscription</CardTitle>
@@ -97,7 +109,9 @@ export default function BuyDataPage() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label>Network</Label>
-            <Select
+
+            <NetworkField phone={phoneNumber} value={provider} onChange={setProvider} />
+            {/* <Select
               value={provider}
               onValueChange={(v) => {
                 setProvider(v);
@@ -114,7 +128,7 @@ export default function BuyDataPage() {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </Select> */}
           </div>
 
           <div className="space-y-2">
@@ -135,12 +149,15 @@ export default function BuyDataPage() {
 
           <div className="space-y-2">
             <Label>Phone number</Label>
+            <SavedPicker kind="phone" onPick={(b) => { setPhoneNumber(b.value); if (b.network) setProvider(b.network); }} />
             <Input
               inputMode="tel"
               placeholder="0803…"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value.trim())}
             />
+
+            <SaveForLater state={save} onChange={setSave} />
           </div>
 
           {selected && (

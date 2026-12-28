@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Clock, Mail, Phone } from 'lucide-react';
+import { Clock, Mail, Phone, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { ApiError } from '@/lib/api';
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { waLink } from '@/lib/format';
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Please enter your name'),
@@ -23,7 +24,7 @@ type Form = z.infer<typeof schema>;
 const empty: Form = { name: '', email: '', subject: '', message: '' };
 
 export function ContactView({ initialSubject }: { initialSubject?: string }) {
-  const { siteName, supportEmail, supportPhone } = useSite();
+  const { siteName, supportEmail, supportPhone, supportWhatsapp } = useSite();
   const [form, setForm] = useState<Form>({ ...empty, subject: initialSubject ?? '' });
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string[]>>>({});
   const [sent, setSent] = useState(false);
@@ -72,6 +73,7 @@ export function ContactView({ initialSubject }: { initialSubject?: string }) {
         <div className="mt-8 space-y-3">
           {supportEmail && <InfoRow icon={Mail} label="Email" value={supportEmail} href={`mailto:${supportEmail}`} />}
           {supportPhone && <InfoRow icon={Phone} label="Phone" value={supportPhone} href={`tel:${supportPhone}`} />}
+          {supportWhatsapp && <InfoRow icon={MessageCircle} label="WhatsApp" value="Chat with us" href={waLink(supportWhatsapp)} />}
           <InfoRow icon={Clock} label="Support" value="Open a ticket anytime from your dashboard" />
         </div>
       </div>

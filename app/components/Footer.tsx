@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { Wifi } from 'lucide-react';
 import { useSite } from '@/hooks/useSite';
+import { waLink } from '@/lib/format';
+
 
 const cols = [
   {
@@ -34,12 +36,13 @@ const cols = [
     links: [
       ['FAQ', '/faq'],
       ['Help tickets', '/user/support'],
+      ['System status', '/status'],
     ],
   },
 ];
 
 export default function Footer() {
-  const { siteName, supportEmail } = useSite();
+  const { siteName, supportEmail, supportWhatsapp } = useSite();
 
   return (
     <footer className="border-t bg-muted/30">
@@ -58,6 +61,12 @@ export default function Footer() {
           {supportEmail && (
             <a href={`mailto:${supportEmail}`} className="mt-3 block text-sm text-muted-foreground hover:text-foreground">
               {supportEmail}
+            </a>
+          )}
+
+          {supportWhatsapp && (
+            <a href={waLink(supportWhatsapp)} target="_blank" rel="noopener noreferrer" className="mt-1 block text-sm text-muted-foreground hover:text-foreground">
+              WhatsApp support
             </a>
           )}
           <p className="mt-4 text-xs text-muted-foreground">MTN · Airtel · Glo · 9mobile</p>

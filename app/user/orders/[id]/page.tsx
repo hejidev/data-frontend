@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, Clock, Copy, LifeBuoy, Printer, RotateCw, XCircle } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { ArrowLeft, CheckCircle2, Clock, Copy, LifeBuoy, Mail, Printer, RotateCw, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, OrderDto, LedgerLine } from '@/lib/api';
+import { ApiError, api, LedgerLine, OrderDto } from '@/lib/api';
 import { naira } from '@/lib/format';
 import { ORDER_STATUS, toneClass } from '@/lib/order-status';
 import { useSite } from '@/hooks/useSite';
 import { cn } from '@/lib/utils';
+import { TokenCard } from '@/components/TokenCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -42,9 +43,17 @@ export default function ReceiptPage() {
     queryKey: ['order', id],
     queryFn: () => api.orders.get(id),
     refetchInterval: (query) => {
-      const s = query.state.data?.order.status;
-      return s === 'processing' || s === 'pending' ? 5000 : false;
+      const o = query.state.data?.order;
+      if (!o) return false;
+      const tokenWaiting = o.status === 'success' && (o.type === 'electricity' || o.bill?.serviceId === 'showmax') && o.bill?.meterType !== 'postpaid' && !o.bill?.tokenReady;
+      return o.status === 'processing' || o.status === 'pending' || tokenWaiting ? 5000 : false;
     },
+  });
+
+  const emailToken = useMutation({
+    mutationFn: () => api.bills.emailToken(id),
+    onSuccess: () => toast.success('Token emailed to you'),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not send the email'),
   });
 
   if (q.isLoading) {
@@ -60,19 +69,31 @@ export default function ReceiptPage() {
   }
 
   const { order: o, ledger } = q.data;
+  const b = o.bill;
   const meta = ORDER_STATUS[o.status] ?? { label: o.status, tone: 'wait' as const };
   const open = o.status === 'processing' || o.status === 'pending';
   const Icon = meta.tone === 'ok' ? CheckCircle2 : meta.tone === 'bad' ? XCircle : Clock;
-  const service = o.type === 'data' ? `${o.provider} data ${o.dataSize ?? ''}`.trim() : `${o.provider} airtime`;
+  const isVoucher = b?.serviceId === 'showmax';
+  const prepaid = (o.type === 'electricity' && b?.meterType !== 'postpaid') || isVoucher;
 
-  const buyAgain =
-    o.type === 'data'
+  const service = b
+    ? `${b.serviceName}${b.category === 'electricity' ? ` ${b.meterType ?? ''}` : b.packageName ? ` · ${b.packageName}` : ''}`.trim()
+    : o.type === 'data' ? `${o.provider} data ${o.dataSize ?? ''}`.trim() : `${o.provider} airtime`;
+  const recipient = b ? b.billersCode : o.phoneNumber;
+
+  const buyAgain = b
+    ? b.category === 'electricity' ? '/user/electricity' : '/user/cable-tv'
+    : o.type === 'data'
       ? `/user/buy-data?network=${o.provider}&plan=${o.planId ?? ''}&phone=${o.phoneNumber}`
       : `/user/buy-airtime?network=${o.provider}&phone=${o.phoneNumber}&amount=${o.amount}`;
 
   const rows: [string, string][] = [
     ['Service', service],
-    ['Recipient', o.phoneNumber],
+    [b ? (b.category === 'electricity' ? 'Meter number' : 'Smartcard') : 'Recipient', recipient],
+    ...(b?.customerName ? ([['Customer', b.customerName]] as [string, string][]) : []),
+    ...(b?.address ? ([['Address', b.address]] as [string, string][]) : []),
+    ...(b?.units ? ([['Units', b.units]] as [string, string][]) : []),
+    ...(b?.receiptNumber ? ([['Receipt no.', b.receiptNumber]] as [string, string][]) : []),
     ['Amount', naira(o.amount)],
     ['Placed', dt(o.createdAt)],
     ['Completed', open ? 'Pending' : dt(o.resolvedAt ?? o.updatedAt)],
@@ -89,18 +110,35 @@ export default function ReceiptPage() {
           <span className={cn('flex h-14 w-14 items-center justify-center rounded-full', toneClass[meta.tone])}><Icon size={28} /></span>
           <h1 className="mt-4 font-(family-name:--font-display) text-2xl font-bold">{meta.label}</h1>
           <div className="mt-1 text-3xl font-bold">{naira(o.amount)}</div>
-          <p className="mt-1 text-sm text-muted-foreground">{service} → {o.phoneNumber}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{service} → {recipient}</p>
           {open && (
             <p className="mt-4 max-w-sm rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
-              This order is still being confirmed. <strong>Please don&apos;t buy again</strong> — we&apos;ll complete it or
+              This order is still being confirmed. <strong>Please don&apos;t pay again</strong> — we&apos;ll complete it or
               refund your wallet automatically.
             </p>
           )}
-          {!open && o.status !== 'success' && o.providerMessage && (
-            <p className="mt-3 text-sm text-muted-foreground">{o.providerMessage}</p>
-          )}
+          {!open && o.status !== 'success' && o.providerMessage && <p className="mt-3 text-sm text-muted-foreground">{o.providerMessage}</p>}
         </CardContent>
       </Card>
+
+      {o.status === 'success' && prepaid && (
+        b?.tokenReady && b.token ? (
+          <div className="space-y-3">
+            <TokenCard token={b.token} units={b.units} label={isVoucher ? 'Your voucher code' : 'Your token'} />
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+              <span>{isVoucher ? 'Use this voucher to activate your Showmax subscription.' : 'Enter this token on your meter.'}. It&apos;s also saved under <Link href="/user/tokens" className="text-teal-600 underline">My tokens</Link>.</span>
+              <Button size="sm" variant="outline" className="rounded-full print:hidden" disabled={emailToken.isPending} onClick={() => emailToken.mutate()}>
+                <Mail size={13} /> Email me this token
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="rounded-2xl bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+            Your payment went through. The token is still being issued by the electricity company. It will appear here
+            automatically and we&apos;ll notify you. You don&apos;t need to pay again.
+          </p>
+        )
+      )}
 
       <Card>
         <CardHeader><CardTitle className="text-base">Timeline</CardTitle></CardHeader>
@@ -122,7 +160,7 @@ export default function ReceiptPage() {
         <CardContent>
           <dl className="divide-y text-sm">
             {rows.map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>
+              <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
             ))}
             <div className="flex items-center justify-between gap-4 py-2.5">
               <dt className="text-muted-foreground">Reference</dt>
@@ -147,9 +185,7 @@ export default function ReceiptPage() {
                   <div className="font-medium">{l.description}</div>
                   <div className="text-xs text-muted-foreground">{dt(l.createdAt)}</div>
                 </div>
-                <div className={cn('font-semibold', l.type === 'credit' ? 'text-teal-600' : '')}>
-                  {l.type === 'credit' ? '+' : '−'}{naira(l.amount)}
-                </div>
+                <div className={cn('font-semibold', l.type === 'credit' ? 'text-teal-600' : '')}>{l.type === 'credit' ? '+' : '−'}{naira(l.amount)}</div>
               </div>
             ))}
           </CardContent>
@@ -157,12 +193,12 @@ export default function ReceiptPage() {
       )}
 
       <div className="flex flex-wrap gap-3 print:hidden">
-        <Button asChild className="rounded-full bg-teal-600 text-white hover:bg-teal-700" disabled={open}>
-          <Link href={buyAgain}><RotateCw size={15} /> Buy again</Link>
-        </Button>
-        <Button asChild variant="outline" className="rounded-full">
-          <Link href={`/user/support?order=${o.reference}`}><LifeBuoy size={15} /> Report a problem</Link>
-        </Button>
+        {open ? (
+          <Button disabled className="rounded-full"><RotateCw size={15} /> Buy again</Button>
+        ) : (
+          <Button asChild className="rounded-full bg-teal-600 text-white hover:bg-teal-700"><Link href={buyAgain}><RotateCw size={15} /> Buy again</Link></Button>
+        )}
+        <Button asChild variant="outline" className="rounded-full"><Link href={`/user/support?order=${o.reference}`}><LifeBuoy size={15} /> Report a problem</Link></Button>
         <Button variant="outline" className="rounded-full" onClick={() => window.print()}><Printer size={15} /> Print</Button>
       </div>
       <p className="hidden text-center text-xs text-muted-foreground print:block">Receipt from {siteName}</p>

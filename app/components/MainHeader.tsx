@@ -12,6 +12,7 @@ import { ThemeToggle } from './ThemeToggle';
 const links = [
   { href: '/service', label: 'Services' },
   { href: '/pricing', label: 'Pricing' },
+  { href: '/developers', label: 'API' },
   { href: '/blog', label: 'Blog' },
   { href: '/faq', label: 'FAQ' },
   { href: '/about', label: 'About' },

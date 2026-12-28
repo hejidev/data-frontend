@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { Manrope, Sora } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
+import { ReferralCapture } from '@/components/ReferralCapture';
+import { SiteChrome } from '@/components/SiteChrome';
 import { getSiteSettings } from '@/lib/server-api';
 import { Providers } from './providers';
 import SiteShell from './components/SiteShell';
@@ -16,13 +18,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const { siteName } = await getSiteSettings();
   return {
     metadataBase: new URL(siteUrl),
-    title: { default: `${siteName} — Buy Data & Airtime in Nigeria`, template: `%s | ${siteName}` },
-    description: `Stop dialing USSD. Buy cheap MTN, Airtel, Glo and 9mobile data and airtime from one secure ${siteName} wallet.`,
+    applicationName: siteName,
+    title: { default: `${siteName} — Buy Data, Airtime & Pay Bills in Nigeria`, template: `%s | ${siteName}` },
+    description: `Buy cheap MTN, Airtel, Glo and 9mobile data and airtime, pay electricity and cable TV, all from one secure ${siteName} wallet.`,
+    appleWebApp: { capable: true, title: siteName, statusBarStyle: 'black-translucent' },
     openGraph: {
       type: 'website',
       siteName,
-      title: `${siteName} — Buy Data & Airtime in Nigeria`,
-      description: 'One wallet for data, airtime and bills. No USSD.',
+      title: `${siteName} — Buy Data, Airtime & Pay Bills in Nigeria`,
+      description: 'One wallet for data, airtime, electricity and cable TV. No USSD.',
     },
     twitter: { card: 'summary_large_image' },
   };
@@ -37,15 +41,36 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const site = await getSiteSettings();
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        name: site.siteName,
+        legalName: site.legalName || undefined,
+        url: siteUrl,
+        email: site.supportEmail || undefined,
+        telephone: site.supportPhone || undefined,
+        areaServed: 'NG',
+      },
+      { '@type': 'WebSite', name: site.siteName, url: siteUrl },
+    ],
+  };
+
   return (
     <html lang="en" suppressHydrationWarning>
       <body
         className={`${sora.variable} ${manrope.variable} min-h-screen bg-background font-(family-name:--font-body) text-foreground antialiased`}
       >
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
         <Providers initialSite={site}>
-          <MaintenanceBanner />
-          <SiteShell>{children}</SiteShell>
+          <SiteChrome>
+            <MaintenanceBanner />
+            <SiteShell>{children}</SiteShell>
+          </SiteChrome>
           <Toaster richColors position="top-right" />
+          <ReferralCapture />
         </Providers>
       </body>
     </html>

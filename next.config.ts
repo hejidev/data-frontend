@@ -2,6 +2,16 @@ import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs/config';
 
 const isDev = process.env.NODE_ENV !== 'production';
+
+// The proxy rule below is read at BUILD time. If it is missing on Vercel, every /api call 404s:
+// fail the build so the mistake is impossible to miss.
+if (process.env.VERCEL && !isDev && !process.env.API_INTERNAL_ORIGIN) {
+  throw new Error(
+    'API_INTERNAL_ORIGIN is not set. In Vercel → Settings → Environment Variables add it ' +
+      '(e.g. https://chepadata.onrender.com), tick Production and Preview, then redeploy.'
+  );
+}
+
 const apiOrigin = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUBLIC_API_URL).origin : '';
 
 const csp = [
@@ -20,8 +30,8 @@ const csp = [
 const nextConfig: NextConfig = {
   turbopack: { root: process.cwd() },
   images: { remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }] },
-  // The browser only ever talks to this site; Vercel forwards /api/* to the backend.
-  // That makes the login cookie first-party, so it is stored and sent normally.
+  // The browser only ever talks to this site; Vercel forwards /api/* to the backend,
+  // so the login cookie is first-party and is stored and sent normally.
   async rewrites() {
     const backend = process.env.API_INTERNAL_ORIGIN?.replace(/\/+$/, '');
     if (!backend) return [];

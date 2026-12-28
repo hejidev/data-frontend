@@ -36,7 +36,12 @@ export default function SettingsPage() {
     referralMinPurchaseNaira: 500,
     referralMaxPerReferrer: 50,
     airtimeCostPercent: 100,
-
+    electricityFeeNaira: 0,
+    cableFeeNaira: 0,
+    dvaEnabled: false,
+    dvaFeeNaira: 0,
+    dvaRequireBvn: false,
+    dvaMax: 1000
   });
 
   useEffect(() => {
@@ -55,6 +60,12 @@ export default function SettingsPage() {
         referralMinPurchaseNaira: s.referralMinPurchaseNaira ?? 500,
         referralMaxPerReferrer: s.referralMaxPerReferrer ?? 50,
         airtimeCostPercent: s.airtimeCostPercent ?? 100,
+        electricityFeeNaira: s.electricityFeeNaira ?? 0,
+        cableFeeNaira: s.cableFeeNaira ?? 0,
+        dvaEnabled: !!s.dvaEnabled,
+        dvaFeeNaira: s.dvaFeeNaira ?? 0,
+        dvaRequireBvn: !!s.dvaRequireBvn,
+        dvaMax: s.dvaMax ?? 1000
       });
     }
   }, [settingsQuery.data]);
@@ -183,6 +194,18 @@ export default function SettingsPage() {
             <input type="checkbox" checked={form.referralEnabled} onChange={(e) => setForm((f) => ({ ...f, referralEnabled: e.target.checked }))} />
             Programme active
           </label>
+          <div className="grid grid-cols-2 gap-3">
+            {([
+              ['electricityFeeNaira', 'Electricity service fee (₦)'],
+              ['cableFeeNaira', 'Cable TV service fee (₦)'],
+            ] as const).map(([k, label]) => (
+              <div key={k} className="space-y-2">
+                <Label>{label}</Label>
+                <Input type="number" min={0} value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: Number(e.target.value) }))} />
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Added on top of the bill amount. Leave 0 to charge face value only.</p>
           <div className="grid grid-cols-3 gap-3">
             {([
               ['referralRewardNaira', 'Reward (₦)'],
@@ -228,6 +251,31 @@ export default function SettingsPage() {
           <p className="text-xs text-muted-foreground">Keep the reward below your profit on the minimum purchase, or each referral loses money.</p>
         </CardContent>
       </Card>
+
+      <Card>
+  <CardHeader><CardTitle>Bank transfer funding</CardTitle></CardHeader>
+  <CardContent className="space-y-4">
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={form.dvaEnabled} onChange={(e) => setForm((f) => ({ ...f, dvaEnabled: e.target.checked }))} />
+      Let customers get a personal account number
+    </label>
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={form.dvaRequireBvn} onChange={(e) => setForm((f) => ({ ...f, dvaRequireBvn: e.target.checked }))} />
+      Ask for BVN and bank account (only if Paystack says your business category requires it)
+    </label>
+    <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-2">
+        <Label>Fee per transfer (₦)</Label>
+        <Input type="number" min={0} max={500} value={form.dvaFeeNaira} onChange={(e) => setForm((f) => ({ ...f, dvaFeeNaira: Number(e.target.value) }))} />
+      </div>
+      <div className="space-y-2">
+        <Label>Account limit</Label>
+        <Input type="number" min={1} value={form.dvaMax} onChange={(e) => setForm((f) => ({ ...f, dvaMax: Number(e.target.value) }))} />
+      </div>
+    </div>
+    <p className="text-xs text-muted-foreground">Paystack allows 1,000 accounts by default. Check Paystack&apos;s current pricing for transfers into these accounts, and set the fee to cover it if you want customers to pay it. Leave it at 0 to absorb it.</p>
+  </CardContent>
+</Card>
     </div>
   );
 }

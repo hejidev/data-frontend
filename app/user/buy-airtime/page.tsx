@@ -15,6 +15,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SaveForLater, SavedPicker, SaveState, useSaveBeneficiary } from '@/components/SavedPicker';
+import { NetworkField } from '@/components/NetworkField';
+import { ResellerBanner } from '@/components/ResellerBanner';
+
 
 const PRESETS = [100, 200, 500, 1000, 2000];
 
@@ -27,6 +31,9 @@ export default function BuyAirtimePage() {
   const [provider, setProvider] = useState('MTN');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [amount, setAmount] = useState('100');
+
+  const [save, setSave] = useState<SaveState>({ on: false, label: '' });
+  const saveBeneficiary = useSaveBeneficiary();
 
   // "Buy again" from a receipt: /user/buy-airtime?network=MTN&phone=0803...&amount=500
   useEffect(() => {
@@ -45,6 +52,9 @@ export default function BuyAirtimePage() {
       api.orders.airtime({ provider, phoneNumber, amount: value }, idem.get(), pin),
     onSuccess: (data) => {
       idem.rotate();
+      if (save.on && (data.success || data.pending)) {
+        saveBeneficiary({ kind: 'phone', value: phoneNumber, label: save.label.trim() || `Phone ${phoneNumber.slice(-4)}`, network: provider });
+      }
       const receipt = { label: 'Receipt', onClick: () => router.push(`/user/orders/${data.order._id}`) };
       if (data.success) toast.success(data.message || 'Airtime sent', { action: receipt });
       else if (data.pending) toast.info('Your order is being processed. Please don’t buy again.', { action: receipt });
@@ -88,6 +98,7 @@ export default function BuyAirtimePage() {
         <h1 className="font-(family-name:--font-display) text-3xl font-bold">Buy Airtime</h1>
         <p className="text-muted-foreground">Instant airtime top-up from your wallet.</p>
       </div>
+      <ResellerBanner kind="data" />
 
       <Card>
         <CardHeader>
@@ -96,7 +107,7 @@ export default function BuyAirtimePage() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label>Network</Label>
-            <Select value={provider} onValueChange={setProvider}>
+            {/* <Select value={provider} onValueChange={setProvider}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -107,17 +118,23 @@ export default function BuyAirtimePage() {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </Select> */}
+
+            <NetworkField phone={phoneNumber} value={provider} onChange={setProvider} />
           </div>
 
           <div className="space-y-2">
             <Label>Phone number</Label>
+            <SavedPicker kind="phone" onPick={(b) => { setPhoneNumber(b.value); if (b.network) setProvider(b.network); }} />
+
             <Input
               inputMode="tel"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value.trim())}
               placeholder="0803…"
             />
+
+            <SaveForLater state={save} onChange={setSave} />
           </div>
 
           <div className="space-y-2">

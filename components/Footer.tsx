@@ -11,6 +11,7 @@ const cols = [
       ['Services', '/service'],
       ['Create account', '/auth/signup'],
       ['Login', '/auth/login'],
+      ['API for developers', '/developers']
     ],
   },
   {

@@ -27,6 +27,17 @@ export default function ProfilePage() {
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Failed'),
   });
 
+  const requestDeletion = useMutation({
+    mutationFn: () =>
+      api.tickets.create({
+        subject: 'Account deletion request',
+        category: 'privacy',
+        message: `Please delete my account (${me?.email}) and personal data. I understand wallet and transaction records may be kept where the law requires.`,
+      }),
+    onSuccess: () => toast.success('Request received. Our team will contact you by email.'),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not send the request'),
+  });
+
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <div>
@@ -62,6 +73,25 @@ export default function ProfilePage() {
             <input type="checkbox" checked={form.emailNotifications} onChange={(e) => { setForm((f) => ({ ...f, emailNotifications: e.target.checked })); api.me.update({ emailNotifications: e.target.checked }).then(() => qc.invalidateQueries({ queryKey: ['me'] })); }} />
             Email me about my orders and wallet
           </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Delete my account</CardTitle>
+          <CardDescription>
+            Ask us to delete your account and personal data. Withdraw any remaining wallet balance first. Records we are legally required to keep (such as payments) are retained.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            variant="outline"
+            className="border-destructive/40 text-destructive hover:bg-destructive/10"
+            disabled={requestDeletion.isPending}
+            onClick={() => confirm('Send a request to delete your account?') && requestDeletion.mutate()}
+          >
+            {requestDeletion.isPending ? 'Sending…' : 'Request account deletion'}
+          </Button>
         </CardContent>
       </Card>
 

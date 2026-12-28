@@ -8,7 +8,7 @@ const base = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const staticPaths = ['', '/service', '/pricing', '/about', '/contact', '/faq', '/blog', '/auth/login', '/auth/signup'];
+  const staticPaths = ['', '/service', '/pricing', '/about', '/contact', '/faq', '/blog', '/status', '/developers', '/auth/login', '/auth/signup'];
 
   const posts: MetadataRoute.Sitemap = [];
   for (let page = 1; page <= 10; page++) {
